@@ -1,10 +1,18 @@
-# Interview Practice
+# Orivo and Interview Practice
+
+[Open Orivo](https://goreadyconsulting.github.io/interview-practice/) · [Reviewer sign-in](https://goreadyconsulting.github.io/interview-practice/?login=reviewer) · [CV practice](https://goreadyconsulting.github.io/interview-practice/practice/)
+
+## Admissions interviews
+
+Orivo opens at the main GitHub Pages address. Choose **Interviewee** or **Reviewer** to sign in. An applicant with a one-time invitation can open their link directly. **Explore the demo** opens fictional data in the current browser. See [the Orivo setup and deployment guide](orivo/README.md) for the application source, permissions and release checks.
+
+The repository publishes the root directory on `main`. Run `npm run pages` in `orivo/` to regenerate `index.html` and `assets/orivo/` before committing app changes.
+
+## CV practice
 
 A personalised spoken mock-interview tool built from the candidate's CV and a target job description.
 
-For the multi-institution admissions platform, see [Orivo](./orivo/README.md). It has a separate build, reviewer dashboard and Supabase setup.
-
-## Candidate journey
+### Candidate journey
 
 1. Upload a CV in PDF, DOCX or TXT format.
 2. Upload or paste the job description.
@@ -14,7 +22,7 @@ For the multi-institution admissions platform, see [Orivo](./orivo/README.md). I
 
 No camera, account creation, survey or typed interview response is required.
 
-## Interview design
+### Interview design
 
 The backend creates the complete interview plan before the first question. It follows a standard sequence while adapting the focus to the role:
 
@@ -29,13 +37,13 @@ The backend creates the complete interview plan before the first question. It fo
 
 The role is classified into a conservative template such as graduate, technical, operations, sales, people manager or senior leadership. The template changes the weighting of behavioural, CV and role-fit questions without changing the overall sequence.
 
-## AI task split
+### AI task split
 
 - **Gemini**: CV/JD analysis, evidence map, interview plan, role classification, core question writing, question validation retry, consistent TTS voice and final preparation pack.
 - **Groq**: audio transcription, answer scoring, evidence extraction, claim ledger and follow-up recommendation.
 - **Backend controller**: section order, topic rotation, follow-up limits, duplicate-question blocking and final decision on what happens next.
 
-## Question controls
+### Question controls
 
 - One idea per question.
 - Six to twenty words.
@@ -44,7 +52,7 @@ The role is classified into a conservative template such as graduate, technical,
 - Questions are checked for repeated wording, filler and multi-part structure.
 - Section transitions are spoken only when moving to a new part of the interview.
 
-## Voice experience
+### Voice experience
 
 - Gemini TTS uses one named interviewer voice throughout.
 - Question audio is cached, so **Hear again** replays the exact same clip.
@@ -54,7 +62,7 @@ The role is classified into a conservative template such as graduate, technical,
 - Question captions can be shown or hidden.
 - Interviewer volume can be adjusted.
 
-## Preparation pack
+### Preparation pack
 
 The report includes:
 
@@ -77,19 +85,19 @@ The overall score is weighted as follows:
 - Clarity: 15%
 - Motivation and contribution: 10%
 
-## Repository structure
+### Repository structure
 
-- `index.html`, `styles.css`, `app.js`: GitHub Pages frontend.
+- `practice/index.html`, `styles.css`, `app.js`: GitHub Pages frontend.
 - `config.js`: Apps Script Web App URL and interview limits.
 - `backend/Code.gs`: Google Apps Script backend.
 
-## Required Apps Script properties
+### Required Apps Script properties
 
 - `GEMINI_API_KEY`
 - `GROQ_API_KEY`
 - `SPREADSHEET_ID`
 
-## Deploying backend changes
+### Deploying backend changes
 
 GitHub changes to `backend/Code.gs` do not automatically update the Apps Script Web App.
 
@@ -102,6 +110,6 @@ GitHub changes to `backend/Code.gs` do not automatically update the Apps Script 
 
 The `/exec` URL should return `version: "4.0-planned-interview"` after the deployment.
 
-## Privacy
+### Privacy
 
 CV/JD text is extracted in the browser and sent to the configured Apps Script backend. Microphone audio is sent to Groq for transcription. Candidates should only process documents they are authorised to use and should review generated feedback for accuracy.

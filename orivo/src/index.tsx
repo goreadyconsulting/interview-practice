@@ -28,15 +28,18 @@ import { Invitation, Templates, Team, Review } from './manage'
 import { Session, Portal } from './interview'
 import { AsyncForm, Avatar, Brand, Modal, ErrorBox, err } from './shared'
 import './style.css'
+import './entry.css'
+import { Frame, Login, Password, Redeem } from './access'
+import { guestId } from './data'
 
 const requested = new URLSearchParams(location.search).get('login')
-const role: View = requested === 'interviewee' ? 'interviewee' : 'reviewer'
+const role: View = requested === 'reviewer' ? 'reviewer' : 'interviewee'
 const initialView = () =>
   requested
     ? role
-    : sessionStorage.getItem('orivo.role') === 'interviewee'
-      ? 'interviewee'
-      : 'reviewer'
+    : sessionStorage.getItem('orivo.role') === 'reviewer'
+      ? 'reviewer'
+      : 'interviewee'
 type Page =
   | 'Overview'
   | 'Interviews'
@@ -45,160 +48,11 @@ type Page =
   | 'Question sets'
   | 'Team'
   | 'My interviews'
-function Login({
-  start,
-  back,
-  success,
-}: {
-  start: View
-  back: () => void
-  success: (v: View) => Promise<void>
-}) {
-  const [who, choose] = useState(start),
-    [mode, set] = useState<'login' | 'signup' | 'reset'>('login'),
-    [message, note] = useState('')
-  if (!supa) {
-    return (
-      <div className="signin">
-        <div className="loginPanel">
-          <Brand />
-          <h1>Practice workspace</h1>
-          <p>
-            This build uses sample data on this device. Live sign-in requires a configured Supabase
-            project.
-          </p>
-          <button className="primary" onClick={back}>
-            Explore sample workspace
-          </button>
-        </div>
-      </div>
-    )
-  }
-  return (
-    <div className="signin">
-      <div className="loginPanel">
-        <Brand />
-        <div>
-          <h1>
-            {mode === 'login'
-              ? 'Welcome back'
-              : mode === 'signup'
-                ? 'Create an account'
-                : 'Reset your password'}
-          </h1>
-          <p>
-            {mode === 'reset'
-              ? 'Request a password reset by email.'
-              : 'Access your interview workspace.'}
-          </p>
-        </div>
-        <div className="seg">
-          {(['interviewee', 'reviewer'] as View[]).map((r) => (
-            <button key={r} onClick={() => choose(r)} className={who === r ? 'active' : ''}>
-              {r === 'reviewer' ? <ClipboardCheck /> : <Video />}
-              {titleCase(r)}
-            </button>
-          ))}
-        </div>
-        <AsyncForm
-          key={mode}
-          action={async (f) => {
-            if (!supa) throw Error('Live accounts are not connected.')
-            note('')
-            const email = String(f.get('email')).toLowerCase().trim(),
-              password = String(f.get('password'))
-            sessionStorage.setItem('orivo.role', who)
-            if (mode === 'reset') {
-              const { error } = await supa.auth.resetPasswordForEmail(email, {
-                redirectTo: url() + '?recovery=1',
-              })
-              if (error) throw error
-              note('Check your email for the recovery link.')
-              return
-            }
-            const { data, error } =
-              mode === 'signup'
-                ? await supa.auth.signUp({ email, password, options: { emailRedirectTo: url() } })
-                : await supa.auth.signInWithPassword({ email, password })
-            if (error) throw error
-            if (!data.session) {
-              note('Check your email to confirm the account, then return here to sign in.')
-              set('login')
-              return
-            }
-            await success(who)
-          }}
-          submit={
-            mode === 'signup'
-              ? 'Create account'
-              : mode === 'reset'
-                ? 'Send recovery link'
-                : 'Sign in as ' + who
-          }
-        >
-          <label>
-            Email address
-            <input
-              name="email"
-              autoComplete="email"
-              type="email"
-              required
-              placeholder="name@example.edu"
-            />
-          </label>
-          {mode !== 'reset' && (
-            <label>
-              Password
-              <input
-                required
-                name="password"
-                type="password"
-                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-                minLength={mode === 'signup' ? 10 : 1}
-                placeholder={mode === 'signup' ? 'At least 10 characters' : 'Your password'}
-              />
-            </label>
-          )}
-          {message && <div className="success">{message}</div>}
-          <small>
-            {who === 'reviewer'
-              ? 'Review access requires a team invitation or your own institution workspace.'
-              : 'Use the same email address as your interview invitation.'}
-          </small>
-        </AsyncForm>
-        <div className="row wrap">
-          <button
-            className="link"
-            onClick={() => {
-              set(mode === 'login' ? 'signup' : 'login')
-              note('')
-            }}
-          >
-            {mode === 'login' ? 'Create account' : 'Back to sign in'}
-          </button>
-          {mode === 'login' && (
-            <button
-              className="link"
-              onClick={() => {
-                set('reset')
-                note('')
-              }}
-            >
-              Forgot password?
-            </button>
-          )}
-        </div>
-        <button className="secondary" onClick={back}>
-          Explore sample workspace
-        </button>
-      </div>
-    </div>
-  )
-}
 function App() {
   const [account, assign] = useState<Account | null>(null),
     [demo, trial] = useState(true),
-    [login, showLogin] = useState(!!requested),
+    [login, showLogin] = useState(false),
+    [ready, prepared] = useState(false),
     [recovery, recover] = useState(false)
   const [view, switchView] = useState<View>(initialView),
     [orgId, setOrg] = useState(''),
@@ -241,10 +95,13 @@ function App() {
     assign(a)
     trial(false)
     setOrg('')
-    changeView(v)
+    const initial = a.guest ? 'interviewee' : v
+    changeView(initial)
+    if (initial === 'reviewer' && !a.orgs.some((o) => o.role !== 'interviewee'))
+      modalSet('workspace')
     showLogin(false)
     fail('')
-    history.replaceState({}, '', url())
+    history.replaceState({}, '', url() + (guestId ? '?guest=' + guestId : ''))
   }
   function enterDemo(v: View = 'reviewer') {
     trial(true)
@@ -253,10 +110,11 @@ function App() {
     changeView(v)
     showLogin(false)
     fail('')
-    history.replaceState({}, '', url())
+    history.replaceState({}, '', url() + '?demo=' + v)
   }
   function signIn() {
     showLogin(true)
+    history.replaceState({}, '', url() + '?login=' + view)
     modalSet('')
     toggle(false)
   }
@@ -264,8 +122,7 @@ function App() {
     try {
       await supa?.auth.signOut({ scope: 'local' })
     } finally {
-      enterDemo(view)
-      signIn()
+      location.replace(guestId ? url() : url() + '?login=' + view)
     }
   }
   useEffect(() => {
@@ -273,8 +130,8 @@ function App() {
     const sub = supa?.auth.onAuthStateChange((event, session) => {
       if (event === 'PASSWORD_RECOVERY') recover(true)
       if (event === 'SIGNED_OUT' && !session && active) {
-        assign(preview())
-        trial(true)
+        assign(null)
+        trial(false)
         showLogin(true)
         pick('')
         modalSet('')
@@ -286,16 +143,28 @@ function App() {
         const user = (await supa?.auth.getSession())?.data.session
         if (!active) return
         if (user) {
-          if (new URLSearchParams(location.search).has('recovery')) recover(true)
+          if (!guestId && new URLSearchParams(location.search).has('recovery')) {
+            recover(true)
+            return
+          }
           await loadLive(initialView())
         } else {
-          assign(preview())
-          trial(true)
+          const params = new URLSearchParams(location.search)
+          if (params.has('demo') && !guestId && !requested)
+            enterDemo(params.get('demo') === 'interviewee' ? 'interviewee' : 'reviewer')
+          else {
+            if (!guestId && (params.has('error') || params.has('recovery') || params.has('code')))
+              fail(
+                'This email link could not be verified. Open a new link in the same browser that requested it.',
+              )
+            showLogin(true)
+          }
         }
       } catch (e) {
-        fail(err(e))
-        assign(preview())
+        if (!guestId) fail(err(e))
         showLogin(true)
+      } finally {
+        prepared(true)
       }
     }
     init()
@@ -331,38 +200,41 @@ function App() {
         throw Error('Saved, but unable to reload. Please refresh before continuing.')
       }
       if (action === 'create') setOrg(result)
+      if (action === 'invite') return result
     }
   }
-  if (recovery)
+  if (!ready)
     return (
-      <div className="signin">
-        <div className="loginPanel">
-          <Brand />
-          <h1>Choose a password</h1>
-          <AsyncForm
-            submit="Update password"
-            action={async (f) => {
-              const r = await supa!.auth.updateUser({ password: String(f.get('password')) })
-              if (r.error) throw r.error
-              recover(false)
-              await loadLive(view)
-            }}
-          >
-            <label>
-              New password
-              <input required minLength={10} type="password" name="password" />
-            </label>
-          </AsyncForm>
-        </div>
+      <div className="loading">
+        <LoaderCircle className="spin" />
+        Opening Orivo…
       </div>
     )
-  if (login)
+  if (guestId && !account) return <Redeem done={() => loadLive('interviewee')} />
+  if (recovery)
     return (
-      <>
-        {error && <ErrorBox msg={error} />}
-        <Login start={view} back={() => enterDemo()} success={loadLive} />
-      </>
+      <Frame>
+        <h1>Choose a password</h1>
+        <AsyncForm
+          submit="Update password"
+          action={async (f) => {
+            const r = await supa!.auth.updateUser({ password: String(f.get('password')) })
+            if (r.error) throw r.error
+            await loadLive(view)
+            recover(false)
+          }}
+        >
+          <div className="pwField">
+            New password
+            <Password fresh />
+          </div>
+        </AsyncForm>
+        <a className="link" href={url()}>
+          Cancel
+        </a>
+      </Frame>
     )
+  if (login) return <Login start={view} back={enterDemo} success={loadLive} error={error} />
   if (!account)
     return (
       <div className="loading">
@@ -465,13 +337,15 @@ function App() {
           )}
         </nav>
         <div className="bottom">
-          <button
-            className="swap"
-            onClick={() => changeView(candidate ? 'reviewer' : 'interviewee')}
-          >
-            <ArrowLeftRight />
-            {candidate ? 'Reviewer' : 'Interviewee'} view
-          </button>
+          {!account.guest && (
+            <button
+              className="swap"
+              onClick={() => changeView(candidate ? 'reviewer' : 'interviewee')}
+            >
+              <ArrowLeftRight />
+              {candidate ? 'Reviewer' : 'Interviewee'} view
+            </button>
+          )}
           <button className="person" onClick={() => modalSet('account')}>
             <Avatar name={label(account.email)} />
             <div>
@@ -600,7 +474,7 @@ function App() {
                 {org?.id === o.id && <Check />}
               </button>
             ))}
-            {(!account.orgs.some((o) => o.role === 'admin') || demo) && (
+            {!account.guest && (!account.orgs.some((o) => o.role === 'admin') || demo) && (
               <AsyncForm
                 submit="Create workspace"
                 action={async (f) => {
@@ -653,10 +527,17 @@ function App() {
                 </button>
               </>
             ) : (
-              <button className="secondary" onClick={leave}>
-                <LogOut />
-                Sign out
-              </button>
+              <>
+                {account.guest && (
+                  <div className="note">
+                    Signing out ends your one-time access. Finish your interview before signing out.
+                  </div>
+                )}
+                <button className="secondary" onClick={leave}>
+                  <LogOut />
+                  Sign out
+                </button>
+              </>
             )}
           </div>
         </Modal>
@@ -688,8 +569,9 @@ function App() {
             )}
             <h3>Interviewees</h3>
             <p>
-              Sign in with your invited email. Check your camera and microphone, record each answer
-              and save it. Submit at the end to receive your reference.
+              Open your one-time link or sign in with your invited email. Check your camera and
+              microphone, record each answer and save it. Submit at the end to receive your
+              reference.
             </p>
             <h3>Reviewers</h3>
             <p>
@@ -699,8 +581,8 @@ function App() {
             </p>
             <h3>Administrators</h3>
             <p>
-              Create your institution under Workspaces. Use Team to grant reviewer access. Access to
-              this private site is separate from an Orivo account.
+              Create your institution under Workspaces. Use Team to grant reviewer access. Staff
+              need verified accounts. Use one-time links to invite applicants without an account.
             </p>
             <h3>How statistics work</h3>
             <p>

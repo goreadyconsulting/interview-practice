@@ -23,12 +23,72 @@ import {
   state,
   titleCase,
 } from './model'
-import { type Save, enter, playback } from './data'
+import { type Save, enter, playback, request, url } from './data'
 import { Avatar, Badge, AsyncForm, CopyLink, Modal, Select, ErrorBox, err } from './shared'
 type Actions = { org: Org; save: Save; demo: boolean }
+function AccessLinks({ org, i }: { org: Org; i: Interview }) {
+  const [link, setLink] = useState(''),
+    [expires, expiry] = useState(''),
+    [error, setError] = useState(''),
+    [pending, wait] = useState(false)
+  const allowed = i.unclaimed && !i.consent && Date.parse(i.due) > Date.now()
+  async function issue(revoke = false) {
+    setError('')
+    wait(true)
+    try {
+      const r = await request(revoke ? 'revoke_link' : 'issue_link', { org: org.id, id: i.id })
+      setLink(revoke ? '' : url() + '?guest=' + i.id + '#invite=' + r.token)
+      expiry(revoke ? 'revoked' : fmt(r.expires, true))
+    } catch (e) {
+      setError(err(e))
+    } finally {
+      wait(false)
+    }
+  }
+  return (
+    <div className="stack">
+      {allowed && (
+        <div className="stack note">
+          <h3>One-time interview link</h3>
+          <p>
+            Anyone with the link can claim this interview. Send it privately to {i.email}. It
+            expires after 72 hours or at the deadline, whichever comes first.
+          </p>
+          {link ? (
+            <>
+              <CopyLink text={link} label="Copy one-time link" />
+              <small>Copy now. This link is only shown once and expires {expires}.</small>
+            </>
+          ) : (
+            <>
+              <button className="primary" disabled={pending} onClick={() => issue()}>
+                Generate one-time link
+              </button>
+              <small>Generating a link invalidates the previous unused link.</small>
+            </>
+          )}
+          {expires === 'revoked' ? (
+            <p role="status">Unused link revoked.</p>
+          ) : (
+            <button className="link" disabled={pending} onClick={() => issue(true)}>
+              Revoke unused link
+            </button>
+          )}
+          <ErrorBox msg={error} />
+        </div>
+      )}
+      <p>
+        Interviewees who have a verified account can sign in with their invited email. One-time
+        guests should reopen the original link in the same browser.
+      </p>
+      <CopyLink text={enter('interviewee')} label="Copy account sign-in link" />
+    </div>
+  )
+}
 export function Invitation({ org, save, close, demo }: Actions & { close: () => void }) {
   const [next, set] = useState(org.templates[0]?.id || ''),
-    [done, finish] = useState('')
+    [done, finish] = useState(''),
+    [createdId, created] = useState('')
   const t = org.templates.find((t) => t.id === next)!
   return (
     <Modal title={done ? 'Invitation ready' : 'New interview'} close={close}>
@@ -41,9 +101,11 @@ export function Invitation({ org, save, close, demo }: Actions & { close: () => 
           <p>
             {demo
               ? 'This is a preview invitation. You can try the interviewee experience from the sidebar.'
-              : 'Share this link with the interviewee. They must sign in with the email above. No email has been sent.'}
+              : 'Choose a link to share privately. No email has been sent.'}
           </p>
-          {!demo && <CopyLink text={enter('interviewee')} label="Copy interviewee link" />}
+          {!demo && org.interviews.find((x) => x.id === createdId) && (
+            <AccessLinks org={org} i={org.interviews.find((x) => x.id === createdId)!} />
+          )}
           <button className="secondary" onClick={close}>
             Done
           </button>
@@ -57,13 +119,14 @@ export function Invitation({ org, save, close, demo }: Actions & { close: () => 
               email = String(f.get('email')).trim().toLowerCase(),
               programme = String(f.get('programme')).trim()
             if (!name || !programme) throw Error('Enter a name and programme.')
-            await save('invite', {
+            const id = await save('invite', {
               name,
               email,
               programme,
               due: new Date(f.get('due') + 'T23:59:59').toISOString(),
               questions: t.questions,
             })
+            created(id || '')
             finish(email)
           }}
         >
@@ -373,6 +436,7 @@ export function Player({ path, demo }: { path: string; demo: boolean }) {
   )
 }
 export function Review({
+  org,
   i,
   save,
   demo,
@@ -400,7 +464,7 @@ export function Review({
             Due {fmt(i.due, true)} · {i.questions.length} questions
           </p>
           <p>Responses become available after submission.</p>
-          {!demo && <CopyLink text={enter('interviewee')} label="Copy interviewee link" />}
+          {!demo && <AccessLinks org={org} i={i} />}
         </div>
       ) : (
         <>

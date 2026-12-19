@@ -1,10 +1,21 @@
 import { createClient } from '@supabase/supabase-js'
 import { projectUrl, publicKey } from './config'
 import { sample, ago, core, type Account, type Answer, type Role, type Review } from './model'
+const rawGuest = new URLSearchParams(location.search).get('guest') || ''
+export const guestId = /^[a-f0-9-]{36}$/.test(rawGuest) ? rawGuest : ''
+export const invitation = guestId
+  ? new URLSearchParams(location.hash.slice(1)).get('invite') || ''
+  : ''
+if (guestId && location.hash) history.replaceState({}, '', location.pathname + location.search)
+
 export const supa =
   projectUrl && publicKey
     ? createClient(projectUrl, publicKey, {
-        auth: { flowType: 'pkce', storageKey: 'orivo.auth.v1', detectSessionInUrl: true },
+        auth: {
+          flowType: 'pkce',
+          storageKey: guestId ? 'orivo.guest.' + guestId : 'orivo.auth.v1',
+          detectSessionInUrl: !guestId,
+        },
       })
     : null
 export const bucket = 'orivo-responses'
@@ -19,7 +30,7 @@ export function preview(): Account {
   localStorage.setItem(CACHE, JSON.stringify(a))
   return a
 }
-export const url = () => location.origin + location.pathname
+export const url = () => location.origin + location.pathname.replace(/index[.]html$/, '')
 export const enter = (role: string) =>
   url() + '?login=' + (role === 'interviewee' ? 'interviewee' : 'reviewer')
 export async function request(action: string, payload: Record<string, unknown> = {}) {
@@ -53,7 +64,7 @@ export type Command = {
   rating?: number
   feedback?: string
 }
-export type Save = (action: Action, p?: Command) => Promise<void>
+export type Save = (action: Action, p?: Command) => Promise<void | string>
 export function simulate(account: Account, action: Action, p: Command) {
   const a = structuredClone(account),
     o = a.orgs.find((x) => x.id === p.org)!
@@ -133,13 +144,11 @@ export async function upload(id: string, index: number, blob: Blob, demo: boolea
     id + '/' + index + '-' + crypto.randomUUID() + (blob.type.includes('mp4') ? '.mp4' : '.webm')
   if (demo) await localBlobs(path, blob)
   else {
-    const { error } = await supa!.storage
-      .from(bucket)
-      .upload(path, blob, {
-        contentType: blob.type.split(';')[0] || 'video/webm',
-        upsert: false,
-        cacheControl: '0',
-      })
+    const { error } = await supa!.storage.from(bucket).upload(path, blob, {
+      contentType: blob.type.split(';')[0] || 'video/webm',
+      upsert: false,
+      cacheControl: '0',
+    })
     if (error) throw Error(error.message)
   }
   return path

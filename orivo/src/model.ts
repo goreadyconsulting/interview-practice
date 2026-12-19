@@ -25,6 +25,7 @@ export type Interview = {
   feedback?: string
   review?: Review
   example?: boolean
+  unclaimed?: boolean
 }
 export type Member = { email: string; role: Role; active: boolean }
 export type Org = {
@@ -35,7 +36,7 @@ export type Org = {
   templates: Template[]
   members: Member[]
 }
-export type Account = { email: string; orgs: Org[] }
+export type Account = { guest?: boolean; email: string; orgs: Org[] }
 export const core = [
   'Please introduce yourself and tell us which programme you have chosen.',
   'Why have you chosen this programme, and what do you hope to learn?',

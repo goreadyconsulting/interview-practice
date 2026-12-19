@@ -4,7 +4,7 @@ import { initials, type Status, statusClass } from './model'
 export function Brand() {
   return (
     <div className="brand">
-      <img width="36" height="36" src="./mark.svg" alt="" />
+      <img width="36" height="36" src={new URL('./mark.svg', import.meta.url).href} alt="" />
       Orivo
     </div>
   )
@@ -139,7 +139,7 @@ export function AsyncForm({
   submit,
   disabled = false,
 }: {
-  action: (form: FormData) => Promise<void>
+  action: (form: FormData) => Promise<unknown>
   children: ReactNode
   submit: string
   disabled?: boolean

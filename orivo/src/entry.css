@@ -1,0 +1,388 @@
+.entry {
+  --violet: #6747dc;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: 49% 51%;
+  background: white;
+}
+.identity {
+  position: relative;
+  min-height: 100%;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(30px, 4.5vw, 88px) clamp(30px, 5.4vw, 104px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 5% 15%, #32236c93, transparent 47%),
+    radial-gradient(ellipse at 94% 60%, #572da764, transparent 49%),
+    linear-gradient(145deg, #11102b, #1b123b 55%, #15122f);
+  color: white;
+}
+.identity:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: radial-gradient(#c5baff48 0.7px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(165deg, #0000, #0008 42%, #0000 83%);
+}
+.identity .brand {
+  font-size: 2rem;
+  letter-spacing: -0.055em;
+  gap: 11px;
+}
+.identity .brand img {
+  width: 40px;
+  height: 40px;
+}
+.voiceArt {
+  width: calc(100% + 9vw);
+  height: clamp(320px, 53vh, 720px);
+  margin: -1.2vh -4.5vw -0.25vh;
+  align-self: center;
+  overflow: visible;
+}
+.identityText h2 {
+  font-size: clamp(2.6rem, 3.95vw, 5.4rem);
+  color: white;
+  letter-spacing: -0.055em;
+  line-height: 1.08;
+  font-weight: 610;
+}
+.identityText p {
+  max-width: 420px;
+  margin-top: 20px;
+  font-size: clamp(1rem, 1.28vw, 1.22rem);
+  color: #d0cbe8;
+  line-height: 1.56;
+  letter-spacing: -0.01em;
+}
+.entryForm {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 74px 32px 99px;
+}
+.authBody {
+  width: min(100%, 425px);
+  display: flex;
+  flex-direction: column;
+  gap: 23px;
+}
+.entryHeading h1 {
+  font-size: clamp(2.1rem, 3vw, 2.8rem);
+  font-weight: 695;
+  letter-spacing: -0.056em;
+  line-height: 1.14;
+}
+.entryHeading p {
+  font-size: 1rem;
+  margin-top: 10px;
+  color: #65697e;
+}
+.entryHeading > .tile {
+  margin-bottom: 20px;
+}
+.entry .seg {
+  padding: 5px;
+  border-radius: 13px;
+  background: #f2f2f8;
+  gap: 4px;
+  margin: 4px 0 2px;
+}
+.entry .seg button {
+  font-size: 0.945rem;
+  gap: 9px;
+  color: #666a80;
+  font-weight: 590;
+  height: 44px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+}
+.entry .seg button.active {
+  color: #6142d3;
+  border-color: #e8e6f6;
+  background: white;
+  box-shadow:
+    0 2px 4px #13113a0b,
+    0 1px 2px #13113a0a;
+}
+.entry .seg button:not(.active):hover {
+  color: #423194;
+}
+.entry .stack {
+  gap: 21px;
+}
+.inputBox {
+  display: flex;
+  position: relative;
+  align-items: center;
+  border: 1px solid #d9dae6;
+  border-radius: 10px;
+  min-height: 50px;
+  box-shadow: 0 1px 3px #1b214605;
+  background: white;
+}
+.inputBox:focus-within {
+  border-color: var(--violet);
+  box-shadow: 0 0 0 3px #6042d91a;
+}
+.inputBox input {
+  padding: 11px 14px 11px 44px;
+  border: none;
+  background: transparent;
+  height: 48px;
+  font-size: 0.98rem;
+  outline: none;
+  font-weight: 420;
+}
+.inputBox input::placeholder {
+  color: #9094a8;
+}
+.inputBox > svg,
+.inputBox button {
+  position: absolute;
+  color: #777d92;
+}
+.inputBox svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+.inputBox > svg {
+  left: 15px;
+  pointer-events: none;
+}
+.inputBox button {
+  right: 6px;
+  width: 37px;
+  height: 37px;
+}
+.inputBox button:hover {
+  color: var(--purple);
+}
+.pwField .inputBox input {
+  padding-right: 48px;
+}
+.entry label,
+.pwField {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  color: #2b2b42;
+  font-size: 0.92rem;
+  font-weight: 605;
+}
+.pwField .link {
+  font-size: 0.85rem;
+  font-weight: 590;
+}
+.entry .primary,
+.entry .tourButton {
+  border-radius: 10px;
+  height: 50px;
+  font-size: 0.975rem;
+  font-weight: 630;
+}
+.entry .primary {
+  background: linear-gradient(115deg, #7251eb, #603bd5);
+  margin-top: 4px;
+  box-shadow: 0 3px 6px #4c2ec725;
+}
+.entry .primary:hover {
+  background: #5633c1;
+}
+.entry .link {
+  color: #6043ce;
+}
+.regLink {
+  font-size: 0.93rem;
+  text-align: center;
+  color: #62667b;
+  margin-top: -3px;
+}
+.regLink button {
+  font-size: inherit;
+  font-weight: 655;
+}
+.orDivider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #838699;
+  font-size: 0.87rem;
+  margin: 0;
+}
+.orDivider:before,
+.orDivider:after {
+  content: '';
+  height: 1px;
+  background: #e7e7ee;
+  flex: 1;
+}
+.entry .tourButton {
+  font-size: 0.94rem;
+  color: #414159;
+  gap: 10px;
+}
+.entry .tourButton svg {
+  width: 19px;
+  height: 19px;
+}
+.cvLink {
+  text-align: center;
+  position: absolute;
+  bottom: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-decoration: none;
+  color: #73778b;
+  font-size: 0.845rem;
+}
+.cvLink svg {
+  width: 16px;
+  height: 16px;
+}
+.cvLink b {
+  color: #5634bf;
+  font-weight: 610;
+}
+.cvLink:hover b {
+  text-decoration: underline;
+}
+@media (max-height: 815px) and (min-width: 821px) {
+  .entryForm {
+    padding-block: 45px 76px;
+  }
+  .authBody {
+    gap: 18px;
+  }
+  .entry .stack {
+    gap: 17px;
+  }
+  .identity {
+    padding-block: 40px 53px;
+  }
+  .voiceArt {
+    height: 49vh;
+  }
+  .cvLink {
+    bottom: 20px;
+  }
+}
+@media (max-width: 1050px) {
+  .identity {
+    padding-inline: 35px;
+  }
+  .identityText h2 {
+    font-size: 2.57rem;
+  }
+  .voiceArt {
+    margin-inline: -3vw;
+  }
+}
+@media (max-width: 820px) {
+  .entry {
+    display: flex;
+    flex-direction: column;
+  }
+  .identity {
+    min-height: 112px;
+    flex-direction: row;
+    align-items: center;
+    padding: 28px max(24px, calc((100vw - 425px) / 2));
+  }
+  .identity .brand {
+    font-size: 1.66rem;
+  }
+  .identity .brand img {
+    height: 33px;
+    width: 33px;
+  }
+  .identityText {
+    display: none;
+  }
+  .voiceArt {
+    position: absolute;
+    width: 280px;
+    height: 223px;
+    right: max(-30px, calc((100vw - 510px) / 2));
+    margin: 0;
+  }
+  .entryForm {
+    padding: 42px 24px 86px;
+    flex: 1;
+  }
+  .entry .authBody {
+    gap: 20px;
+  }
+  .entryHeading h1 {
+    font-size: 2.08rem;
+  }
+}
+@media (max-width: 510px) {
+  .entryForm {
+    padding: 31px 22px 78px;
+    justify-content: center;
+  }
+  .identity {
+    min-height: 86px;
+    padding: 20px 23px;
+  }
+  .voiceArt {
+    width: 210px;
+    height: 174px;
+  }
+  .entry .authBody {
+    gap: 18px;
+  }
+  .entry .stack {
+    gap: 16px;
+  }
+  .entry .seg button {
+    font-size: 0.89rem;
+    gap: 6px;
+  }
+  .entry label,
+  .pwField {
+    gap: 7px;
+  }
+  .entry .inputBox input {
+    font-size: 16px;
+  }
+  .inputBox {
+    min-height: 47px;
+  }
+  .cvLink {
+    font-size: 0.8rem;
+    bottom: 22px;
+    gap: 4px;
+  }
+  .cvLink svg {
+    display: none;
+  }
+  .identity .brand {
+    font-size: 1.58rem;
+  }
+}
+@media (max-width: 360px) {
+  .entryForm {
+    padding-inline: 14px;
+  }
+  .entry .seg button {
+    font-size: 0.81rem;
+  }
+  .cvLink {
+    font-size: 0.75rem;
+  }
+  .voiceArt {
+    right: -47px;
+  }
+}

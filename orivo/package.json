@@ -5,6 +5,7 @@
   "private": true,
   "scripts": {
     "build": "node build.mjs",
+    "pages": "node build.mjs --pages",
     "preview": "esbuild --servedir=dist --serve=127.0.0.1:4173",
     "test": "node --test tests/*.test.mjs",
     "check": "tsc --noEmit"

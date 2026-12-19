@@ -23,7 +23,7 @@ test('separate applicants, institutions, verified submissions and reviewer decis
     bid = crypto.randomUUID(),
     cid = crypto.randomUUID()
   await db.exec(`create role anon;create role authenticated;create schema auth;create schema storage;
- create table auth.users(id uuid,email text,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz);
+ create table auth.users(id uuid,email text,email_confirmed_at timestamptz,deleted_at timestamptz,banned_until timestamptz,is_anonymous boolean default false);
  create function auth.uid() returns uuid language sql stable as $$select current_setting('app.id')::uuid$$;
  create table storage.buckets(id text,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
  create table storage.objects(bucket_id text,name text,metadata jsonb,owner_id text);
@@ -90,5 +90,62 @@ test('separate applicants, institutions, verified submissions and reviewer decis
   await call('remove', { org, email: 'other@example.org' })
   await login(cid)
   assert.equal(await visible(), 0)
+  await login(aid)
+  const guestId = crypto.randomUUID(),
+    other = crypto.randomUUID()
+  const invited = await call('invite', {
+    org,
+    name: 'Practice user',
+    programme: 'Test',
+    email: 'test@example.org',
+    questions: ['Why?'],
+    due: '2099-01-01',
+  })
+  await call('invite', {
+    org,
+    name: 'Other interview',
+    programme: 'Test',
+    email: 'test@example.org',
+    questions: ['Why?'],
+    due: '2099-01-01',
+  })
+  await call('member', { org, email: 'test@example.org' })
+  const details = { org, id: invited }
+  const expired = await call('issue_link', details)
+  await db.exec("reset role;update orivo_private.guest_links set expires=now()-interval '1 day'")
+  await db.query('insert into auth.users(id,is_anonymous) values($1,true),($2,true)', [
+    guestId,
+    other,
+  ])
+  await login(other)
+  await assert.rejects(call('claim', { ...details, token: expired.token }))
+  await login(aid)
+  const old = await call('issue_link', details)
+  await call('revoke_link', details)
+  const first = await call('issue_link', details)
+  const issued = await call('issue_link', details)
+  assert(!JSON.stringify(await call('load')).includes(issued.token))
+  await login(cid)
+  await assert.rejects(call('issue_link', details))
+  await login(guestId)
+  await assert.rejects(call('load'))
+  for (const { token } of [old, first]) await assert.rejects(call('claim', { ...details, token }))
+  await call('claim', { ...details, token: issued.token })
+  const member = await call('load')
+  assert.equal(member.guest, true)
+  assert.equal(member.orgs[0].role, 'interviewee')
+  assert.deepEqual(
+    member.orgs[0].interviews.map((i) => i.id),
+    [invited],
+  )
+  await assert.rejects(call('create', { name: 'Forbidden' }))
+  await assert.rejects(call('issue_link', details))
+  await assert.rejects(call('review', { ...details, review }))
+  await call('start', details)
+  await login(other)
+  await assert.rejects(call('claim', { ...details, token: issued.token }))
+  await assert.rejects(call('start', details))
+  await login(aid)
+  await assert.rejects(call('issue_link', details))
   await db.close()
 })

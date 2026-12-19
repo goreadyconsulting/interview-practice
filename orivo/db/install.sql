@@ -36,30 +36,64 @@ revoke all on all tables in schema orivo_private from public,anon,authenticated;
 
 -- This schema is not exposed to PostgREST. The API checks account identity, institution
 -- and operation together. An email invite becomes bound to a verified user ID on first login.
-create function orivo_private.dispatch(op text,p jsonb) returns jsonb
+-- Orivo guest links. Only a verified member of the institution can issue one.
+-- No tokens are returned in interview listings or exposed to the database API.
+create table orivo_private.guest_links(
+ interview uuid primary key references orivo_private.interviews(id) on delete cascade,
+ digest bytea not null unique, expires timestamptz not null, issuer uuid not null
+);
+alter table orivo_private.guest_links enable row level security;
+revoke all on orivo_private.guest_links from public,anon,authenticated;
+create or replace function orivo_private.dispatch(op text,p jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare
+ guest boolean; key_material text; until_ timestamptz;
  who uuid:=auth.uid(); mail text; oid_ uuid:=(p->>'org')::uuid; item uuid:=(p->>'id')::uuid;
  address text:=lower(trim(p->>'email')); privilege text; row_ orivo_private.interviews%rowtype;
  qs jsonb:=p->'questions'; ans jsonb:=p->'answer'; rev jsonb:=p->'review'; pos integer;
 begin
  if who is null then raise exception 'Please sign in.'; end if;
- select lower(email) into mail from auth.users where id=who and email_confirmed_at is not null
+ select lower(email), coalesce(is_anonymous,false) into mail, guest from auth.users
+ where id=who and (email_confirmed_at is not null or is_anonymous is true)
  and deleted_at is null and (banned_until is null or banned_until < now());
- if mail is null then raise exception 'Confirm your account email before continuing.'; end if;
+ if not found or (not guest and mail is null) then raise exception 'Confirm your account email before continuing.'; end if;
+
+ if guest then
+  if op='claim' then
+   if coalesce(p->>'token','') !~ '^[a-f0-9]{64}$' then raise exception 'This invitation is invalid.'; end if;
+   -- Lock in the same order as link issue and serialise claims on the same session.
+   perform pg_advisory_xact_lock(hashtextextended(who::text,0));
+   if exists(select from orivo_private.interviews where candidate=who) then raise exception 'This session already has an interview.'; end if;
+   perform 1 from orivo_private.interviews where id=item and candidate is null and due>now()
+    and submitted is null and consent is null for update;
+   if not found then raise exception 'This invitation has expired or was already used.'; end if;
+   delete from orivo_private.guest_links where interview=item and expires>now()
+    and digest=sha256(convert_to(p->>'token','UTF8'));
+   if not found then raise exception 'This invitation is invalid or has expired.'; end if;
+   update orivo_private.interviews set candidate=who where id=item;
+   return jsonb_build_object('ok',true);
+  end if;
+  if op is null or op not in ('load','start','answer','submit') then raise exception 'Interview access only.'; end if;
+  select email into mail from orivo_private.interviews where candidate=who limit 1;
+  if not found then raise exception 'Use the invitation link to open your interview.'; end if;
+ end if;
 
  if op='load' then
+  if not guest then
   update orivo_private.staff s set member=who where s.email=mail and s.member is null
     and not exists(select 1 from orivo_private.staff s2 where s2.org=s.org and s2.member=who);
-  update orivo_private.interviews set candidate=who where email=mail and candidate is null;
-  return jsonb_build_object('email',mail,'orgs',coalesce((
+  with claimed as (
+   update orivo_private.interviews set candidate=who where email=mail and candidate is null returning id
+  ) delete from orivo_private.guest_links g using claimed where g.interview=claimed.id;
+  end if;
+  return jsonb_build_object('guest',guest,'email',mail,'orgs',coalesce((
     select jsonb_agg(jsonb_build_object(
       'id',o.id,'name',o.name,'role',coalesce(s.role,'interviewee'),
       'members',case when s.role='admin' then (select jsonb_agg(jsonb_build_object('email',a.email,'role',a.role,'active',a.member is not null) order by a.email) from orivo_private.staff a where a.org=o.id) else '[]'::jsonb end,
       'templates',case when s.member is not null then coalesce((select jsonb_agg(to_jsonb(t)-'org' order by t.name) from orivo_private.templates t where t.org=o.id),'[]') else '[]'::jsonb end,
       'interviews',coalesce((select jsonb_agg(case
         when i.candidate=who then to_jsonb(i)-'candidate'-'org'-'review'
-        when i.submitted is null then (to_jsonb(i)-'candidate'-'org'-'answers')||jsonb_build_object('answers','[]'::jsonb)
+        when i.submitted is null then (to_jsonb(i)-'candidate'-'org'-'answers')||jsonb_build_object('answers','[]'::jsonb,'unclaimed',i.candidate is null)
         else to_jsonb(i)-'candidate'-'org' end order by i.created desc)
         from orivo_private.interviews i where i.org=o.id and (s.member is not null or i.candidate=who)),'[]')
     ) order by o.created) from orivo_private.institutions o
@@ -75,7 +109,19 @@ begin
   return to_jsonb(oid_);
  end if;
  select role into privilege from orivo_private.staff where org=oid_ and member=who;
- if op in ('member','remove') then
+ if op in ('issue_link','revoke_link') then
+  if privilege is null then raise exception 'Reviewer access required.'; end if;
+  select * into row_ from orivo_private.interviews where id=item and org=oid_ and candidate is null
+   and consent is null and submitted is null and due>now() for update;
+  if not found then raise exception 'This interview is already assigned or has expired. Refresh to check its status.'; end if;
+  delete from orivo_private.guest_links where interview=item;
+  if op='revoke_link' then return jsonb_build_object('ok',true); end if;
+  key_material:=replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+  until_:=least(row_.due,now()+interval '72 hours');
+  insert into orivo_private.guest_links(interview,digest,expires,issuer)
+   values(item,sha256(convert_to(key_material,'UTF8')),until_,who);
+  return jsonb_build_object('token',key_material,'expires',until_);
+ elsif op in ('member','remove') then
   if privilege is distinct from 'admin' then raise exception 'Administrator access required.';end if;
   if op='member' then
    if exists(select from orivo_private.staff where org=oid_ and email=address) then raise exception 'Already on this team.';end if;
