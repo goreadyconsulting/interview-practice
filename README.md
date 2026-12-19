@@ -2,6 +2,8 @@
 
 A personalised spoken mock-interview tool built from the candidate's CV and a target job description.
 
+For the multi-institution admissions platform, see [Orivo](./orivo/README.md). It has a separate build, reviewer dashboard and Supabase setup.
+
 ## Candidate journey
 
 1. Upload a CV in PDF, DOCX or TXT format.
